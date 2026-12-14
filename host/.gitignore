@@ -1,0 +1,14 @@
+machprog
+test/proto_test
+test/swio_test
+test/dbg_test
+test/flash_test
+test/sechs_test
+test/bus_test
+test/spi_test
+test/mmod_test
+test/mmodcmd_test
+test/core_test
+test/core_test.o
+test/sechsfile_test
+test/jtag_test

@@ -1,0 +1,9 @@
+ch32fun/
+rv003usb/
+machprog-*
+*.elf
+*.bin
+*.hex
+*.lst
+*.map
+generated__.ld

@@ -1,0 +1,97 @@
+# The host tests, machprog and the firmware for every board, on every push
+# and pull request. ch32fun and rv003usb are pinned in fw/ch32v003/Makefile;
+# the Pico SDK (the Werkzeug) here, rp2040js in fw/rp2040/test/emu/run.sh.
+
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    name: host tests and machprog (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: machdyne/sechs (the submodule, or the pinned commit)
+        run: make -C host deps
+      - name: make test
+        run: make -C host test
+      - name: machprog (static, Linux x86-64)
+        run: |
+          make -C host machprog CFLAGS="-O2 -Wall -Wextra -std=gnu99 -static"
+          cp host/machprog machprog-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: machprog
+          path: machprog-linux-x86_64
+
+  firmware:
+    name: firmware (CH32V003)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: RISC-V toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-unknown-elf libnewlib-dev picolibc-riscv64-unknown-elf
+      - name: ch32fun and rv003usb (pinned)
+        run: make -C fw/ch32v003 deps
+      - name: every board (fails if one does not fit)
+        run: make -C fw/ch32v003 all-boards
+      - name: the Schnecke's bootloader (fails if it does not fit the boot area)
+        run: make -C fw/ch32v003/bootloader BOARD=schnecke
+      - name: the cores build freestanding for RV32EC (as for Zeitlos and the firmware)
+        run: |
+          make -C host deps
+          riscv64-unknown-elf-gcc -march=rv32ec_zicsr -mabi=ilp32e -Os -std=c99 -Wall -Wextra \
+            -Werror -ffreestanding -Ibus -c core/mmod/mmod.c -o /tmp/mmod-rv32ec.o
+          riscv64-unknown-elf-gcc -march=rv32ec_zicsr -mabi=ilp32e -Os -std=c99 -Wall -Wextra \
+            -Werror -ffreestanding -Ibus -Iext/sechs/master -Iext/sechs/module \
+            -c core/sechs/sfiles.c -o /tmp/sfiles-rv32ec.o
+          for f in core/jtag/jtag.c core/jtag/svf.c; do
+            riscv64-unknown-elf-gcc -march=rv32ec_zicsr -mabi=ilp32e -Os -std=c99 -Wall -Wextra \
+              -Werror -ffreestanding -Ibus -c $f -o /tmp/$(basename $f).o
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            fw/ch32v003/machprog-wolfskralle.bin
+            fw/ch32v003/machprog-schnecke.bin
+            fw/ch32v003/bootloader/build-schnecke/bootloader.bin
+
+  werkzeug:
+    name: firmware (Werkzeug, RP2040) and its emulator test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi cmake
+      - name: the Pico SDK 2.1.0 (with TinyUSB)
+        run: |
+          git clone -q --depth 1 --branch 2.1.0 https://github.com/raspberrypi/pico-sdk "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update -q --init --depth 1 lib/tinyusb
+          echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
+      - name: the firmware, and its emulator build (one core)
+        run: |
+          cmake -S fw/rp2040 -B fw/rp2040/build && make -C fw/rp2040/build -j4
+          cmake -S fw/rp2040 -B fw/rp2040/build-emu -DMP_SINGLE_CORE=ON && make -C fw/rp2040/build-emu -j4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: machprog against the firmware in rp2040js
+        run: |
+          make -C host deps
+          fw/rp2040/test/emu/run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-werkzeug
+          path: fw/rp2040/build/machprog-werkzeug.uf2
