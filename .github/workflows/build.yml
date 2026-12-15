@@ -1,12 +1,25 @@
 # The host tests, machprog and the firmware for every board, on every push
 # and pull request. ch32fun and rv003usb are pinned in fw/ch32v003/Makefile;
 # the Pico SDK (the Werkzeug) here, rp2040js in fw/rp2040/test/emu/run.sh.
+#
+# A release, with machprog and every firmware attached, comes from either:
+#   - Actions > build > Run workflow, with the version (for example v1.0):
+#     tags the commit just built and publishes the release;
+#   - pushing a tag starting with "v" (git tag v1.0 && git push origin v1.0).
+# The version must be the firmware's (pico_set_program_version in
+# fw/rp2040/CMakeLists.txt), or the release stops before publishing.
 
 name: build
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release this commit as (for example v1.0; empty: only build and test)'
+        required: false
+        default: ''
 
 jobs:
   host:
@@ -95,3 +108,63 @@ jobs:
         with:
           name: firmware-werkzeug
           path: fw/rp2040/build/machprog-werkzeug.uf2
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
+    needs: [host, firmware, werkzeug]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: the version matches the firmware's
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          want=$(sed -n 's/^pico_set_program_version(machprog-werkzeug "\(.*\)")/\1/p' fw/rp2040/CMakeLists.txt)
+          case "$VERSION" in
+            v*) ;;
+            *) echo "::error::the version must start with v (v$want), not $VERSION"; exit 1 ;;
+          esac
+          if [ "${VERSION#v}" != "$want" ]; then
+            echo "::error::the release is $VERSION but fw/rp2040/CMakeLists.txt says $want: change one of them"
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: the files, their checksums and the notes
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          mkdir dist
+          cp artifacts/machprog/machprog-linux-x86_64 dist/
+          chmod +x dist/machprog-linux-x86_64
+          cp artifacts/firmware/machprog-wolfskralle.bin artifacts/firmware/machprog-schnecke.bin dist/
+          cp artifacts/firmware/bootloader/build-schnecke/bootloader.bin dist/machprog-schnecke-bootloader.bin
+          cp artifacts/firmware-werkzeug/machprog-werkzeug.uf2 dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -l dist
+          {
+            echo "| File | |"
+            echo "|---|---|"
+            echo "| \`machprog-linux-x86_64\` | machprog for Linux (x86-64, static) |"
+            echo "| \`machprog-werkzeug.uf2\` | the firmware for the Werkzeug: drop it on RPI-RP2, or into Toolbelt's apps/ |"
+            echo "| \`machprog-wolfskralle.bin\` | the firmware for the Wolfskralle |"
+            echo "| \`machprog-schnecke.bin\` | the firmware for the Schnecke |"
+            echo "| \`machprog-schnecke-bootloader.bin\` | the Schnecke's bootloader |"
+            echo "| \`SHA256SUMS\` | the checksums |"
+            echo
+          } > notes.md
+      - name: publish (or add the files to a release made on GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          else
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "machprog $VERSION" --notes-file notes.md --generate-notes dist/*
+          fi
