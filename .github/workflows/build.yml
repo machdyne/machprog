@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: RISC-V toolchain
         run: |
+          # GitHub's runners also list Microsoft's apt repository, which fails at times: not needed here
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf libnewlib-dev picolibc-riscv64-unknown-elf
       - name: ch32fun and rv003usb (pinned)
@@ -86,6 +88,8 @@ jobs:
           submodules: true
       - name: ARM toolchain
         run: |
+          # GitHub's runners also list Microsoft's apt repository, which fails at times: not needed here
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi cmake
       - name: the Pico SDK 2.1.0 (with TinyUSB)
