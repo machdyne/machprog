@@ -532,7 +532,10 @@ static int cmd_erase(struct bsl *b)
 static int verify_image(struct bsl *b, const struct msp_img *im)
 {
 	done_bytes = 0;
-	return each_run(b, im, 0xFFFF, verify_run);
+	/* the BSL holds SCL while it computes a CRC, and the master gives up
+	 * after 50 ms (I2CM_STRETCH_US): a CRC of a whole 15 KB image takes
+	 * longer, so verify in pieces of 1 KB */
+	return each_run(b, im, 1024, verify_run);
 }
 
 static int cmd_flash(struct bsl *b, const char *path)
