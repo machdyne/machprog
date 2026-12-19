@@ -18,6 +18,7 @@
 #include <string.h>
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
+#include "pico/binary_info.h"
 #include "hardware/watchdog.h"
 #include "hardware/clocks.h"
 #include "hardware/structs/vreg_and_chip_reset.h"
@@ -26,6 +27,14 @@
 #include "mpproto.h"
 #include "mpdev.h"
 #include "board.h"
+
+/* how to use it, for Toolbelt's about page and picotool info, one fact a
+ * line; GCC lists one file's features last first, so bottom up */
+bi_decl(bi_program_feature("machprog bootloader: back to the Toolbelt menu"));
+bi_decl(bi_program_feature("JTAG: GPIO header pins 1-4 (TCK, TDI, TDO, TMS)"));
+bi_decl(bi_program_feature("CH32V003 SWIO: GPIO header pin 1, RESETN on pin 3"));
+bi_decl(bi_program_feature("MMOD and Sechs: the Pmod top row (pins 1-4)"));
+bi_decl(bi_program_feature("Host tool: machprog (USB HID, no driver needed)"));
 #include "swio.h"
 #include "ch32dbg.h"
 #include "dbgcmds.h"

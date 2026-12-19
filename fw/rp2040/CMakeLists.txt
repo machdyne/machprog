@@ -52,9 +52,9 @@ target_link_libraries(machprog-werkzeug PRIVATE pico_stdlib pico_multicore
         pico_unique_id hardware_sync hardware_watchdog tinyusb_device tinyusb_board)
 
 pico_set_program_name(machprog-werkzeug "machprog")
-pico_set_program_description(machprog-werkzeug "machprog programmer firmware (docs/boards/werkzeug.md)")
+pico_set_program_description(machprog-werkzeug "Programmer for MMODs, Sechs, CH32V003 and JTAG, driven by machprog")
 pico_set_program_version(machprog-werkzeug "1.0")
-pico_set_program_url(machprog-werkzeug "https://github.com/machdyne/machprog")
+pico_set_program_url(machprog-werkzeug "https://github.com/machdyne/machprog (docs/boards/werkzeug.md)")
 
 pico_enable_stdio_usb(machprog-werkzeug 0)
 pico_enable_stdio_uart(machprog-werkzeug 0)
