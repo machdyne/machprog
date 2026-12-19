@@ -12,3 +12,4 @@ test/core_test
 test/core_test.o
 test/sechsfile_test
 test/jtag_test
+test/msp430_test

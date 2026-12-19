@@ -10,7 +10,7 @@ CFLAGS ?= -O2 -Wall -Wextra -std=gnu99
 SECHS ?= ../ext/sechs
 SECHS_COMMIT = 9ea917a718dd9b2c96b330b2f1cdbd2b71d2189b
 
-CPPFLAGS += -I. -I../proto -I../fw/common -I../bus -I../core/mmod -I../core/sechs -I../core/jtag \
+CPPFLAGS += -I. -I../proto -I../fw/common -I../bus -I../core/mmod -I../core/sechs -I../core/jtag -I../core/msp430 \
 	-I$(SECHS)/master -I$(SECHS)/module
 
 all : machprog
@@ -34,13 +34,14 @@ $(SECHS)/master/sechsm.c $(SECHS)/master/sechsm.h $(SECHS)/module/sechs.c :
 SRC = machprog.c mpclient.c mphid.c mpemu.c swiocmd.c dbgcmd.c chip.c flash.c sxcheck.c sechscmd.c \
 	bootcmd.c spicmd.c mmodbus.c mmodcmd.c selftest.c ../core/mmod/mmod.c sechsi2c.c \
 	../core/sechs/sfiles.c $(SECHS)/master/sechsm.c \
-	jtagbus.c jtagcmd.c ../core/jtag/jtag.c ../core/jtag/svf.c
+	jtagbus.c jtagcmd.c ../core/jtag/jtag.c ../core/jtag/svf.c \
+	msp430cmd.c ../core/msp430/bsl.c
 
 machprog : $(SRC) mpclient.h mphid.h mpemu.h swiocmd.h dbgcmd.h chip.h flash.h sxcheck.h sechscmd.h \
 		bootcmd.h spicmd.h mmodbus.h mmodcmd.h selftest.h ../core/mmod/mmod.h ../bus/mp_spi.h \
 		sechsi2c.h ../core/sechs/sfiles.h ../bus/mp_i2c.h $(SECHS)/master/sechsm.h \
 		../proto/mpproto.h ../fw/common/swio_bits.h jtagbus.h jtagcmd.h ../bus/mp_jtag.h \
-		../core/jtag/jtag.h ../core/jtag/svf.h
+		../core/jtag/jtag.h ../core/jtag/svf.h msp430cmd.h ../core/msp430/bsl.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(SRC)
 
 test/proto_test : test/proto_test.c mpclient.c ../fw/common/mpdev.c ../fw/common/mpdev.h ../proto/mpproto.h
@@ -101,7 +102,12 @@ test/jtag_test : $(JTAG_TEST_SRC) test/jtagsim.h jtagbus.h ../fw/common/jtagcmds
 		../core/jtag/jtag.h ../core/jtag/svf.h ../bus/mp_jtag.h ../proto/mpproto.h
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Itest -DMP_HOST_TEST -o $@ $(JTAG_TEST_SRC)
 
-test/core_test : ../core/mmod/mmod.c ../core/mmod/mmod.h ../bus/mp_spi.h \
+MSP430_TEST_SRC = test/msp430_test.c msp430cmd.c ../core/msp430/bsl.c
+
+test/msp430_test : $(MSP430_TEST_SRC) test/bslsim.h msp430cmd.h ../core/msp430/bsl.h ../bus/mp_i2c.h
+	$(CC) $(CFLAGS) $(CPPFLAGS) -Itest -o $@ $(MSP430_TEST_SRC)
+
+test/core_test : ../core/msp430/bsl.c ../core/msp430/bsl.h ../core/mmod/mmod.c ../core/mmod/mmod.h ../bus/mp_spi.h \
 		../core/jtag/jtag.c ../core/jtag/jtag.h ../core/jtag/svf.c ../core/jtag/svf.h ../bus/mp_jtag.h \
 		../core/sechs/sfiles.c ../core/sechs/sfiles.h ../bus/mp_i2c.h
 	$(CC) -std=c99 -pedantic -Wall -Wextra -Werror -ffreestanding -I../bus -c \
@@ -112,12 +118,14 @@ test/core_test : ../core/mmod/mmod.c ../core/mmod/mmod.h ../bus/mp_spi.h \
 		-o test/core_test.o ../core/jtag/jtag.c
 	$(CC) -std=c99 -pedantic -Wall -Wextra -Werror -ffreestanding -I../bus -c \
 		-o test/core_test.o ../core/jtag/svf.c
+	$(CC) -std=c99 -pedantic -Wall -Wextra -Werror -ffreestanding -I../bus -c \
+		-o test/core_test.o ../core/msp430/bsl.c
 	touch $@
 
 test/bus_test : test/bus_test.c ../bus/mp_spi.h ../bus/mp_i2c.h ../bus/mp_dmi.h
 	$(CC) -std=c99 -pedantic -Wall -Wextra -Werror -ffreestanding -I../bus -o $@ test/bus_test.c
 
-test : test/bus_test test/core_test test/spi_test test/mmod_test test/mmodcmd_test test/sechsfile_test test/proto_test test/swio_test test/dbg_test test/flash_test test/sechs_test test/jtag_test
+test : test/bus_test test/core_test test/spi_test test/mmod_test test/mmodcmd_test test/sechsfile_test test/proto_test test/swio_test test/dbg_test test/flash_test test/sechs_test test/jtag_test test/msp430_test
 	./test/bus_test
 	./test/swio_test
 	./test/dbg_test
@@ -127,12 +135,13 @@ test : test/bus_test test/core_test test/spi_test test/mmod_test test/mmodcmd_te
 	./test/mmod_test
 	./test/mmodcmd_test
 	./test/jtag_test
+	./test/msp430_test
 	./test/sechsfile_test
 	./test/proto_test 5000 0
 	./test/proto_test 20000 5
 	./test/proto_test 5000 30
 
 clean :
-	rm -f machprog test/sechsfile_test test/mmod_test test/mmodcmd_test test/core_test test/core_test.o test/spi_test test/bus_test test/proto_test test/swio_test test/dbg_test test/flash_test test/sechs_test test/jtag_test
+	rm -f machprog test/sechsfile_test test/mmod_test test/mmodcmd_test test/core_test test/core_test.o test/spi_test test/bus_test test/proto_test test/swio_test test/dbg_test test/flash_test test/sechs_test test/jtag_test test/msp430_test
 
 .PHONY : all test clean deps

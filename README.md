@@ -7,6 +7,9 @@ Programming and talking to Machdyne's programmable modules:
 - **Sechs** modules (the six-pin module interface, for example the Zwölf
   LS10/LS11 running Machdyne BASIC), and the CH32 microcontrollers on
   them,
+- **MSP430** chips through their ROM bootloader on the Sechs bus: the
+  LS30 (MSP430FR2433), with no TEST pin and no soldering
+  ([docs/msp430.md](docs/msp430.md)),
 - **JTAG** devices, above all FPGAs: chain scans and SVF files now, the
   FPGA flows planned ([docs/jtag.md](docs/jtag.md)),
 
@@ -53,6 +56,7 @@ $ host/machprog sechs scan                  # the Sechs modules on the bus
 $ host/machprog mmod info                   # Schnecke: the MMOD in the socket
 $ host/machprog mmod write bitstream.bin    # write what changed, verify
 $ host/machprog sechs put blink.bas --run   # a BASIC program onto a module
+$ host/machprog msp430 flash blink.txt      # an LS30's firmware through its BSL
 $ host/machprog jtag scan                   # Werkzeug: the JTAG chain
 $ host/machprog jtag svf blinky.svf         # Werkzeug: configure an FPGA
 ```
@@ -73,7 +77,7 @@ $ fw/rp2040/test/emu/run.sh                 # machprog against it in an emulator
 | `fw/ch32v003/` | the firmware for the CH32V003 programmers (Wolfskralle, Schnecke); `bootloader/` the USB bootloader |
 | `fw/rp2040/` | the firmware for the Werkzeug; `test/emu/` its emulator test |
 | `host/` | `machprog` (Linux, no libraries) and the host tests |
-| `core/` | the target cores: portable C for every host (`core/mmod`, `core/sechs`, `core/jtag`) |
+| `core/` | the target cores: portable C for every host (`core/mmod`, `core/sechs`, `core/jtag`, `core/msp430`) |
 | `ext/sechs` | machdyne/sechs (the Sechs master and module core): a submodule, or `make -C host deps` |
 | `bus/` | the bus interfaces the target cores use (`mp_spi.h`, `mp_i2c.h`, `mp_jtag.h`; `mp_dmi.h` still a draft) |
 | `enclosure/` | the Schnecke's 3D-printable case (OpenSCAD, STLs) |

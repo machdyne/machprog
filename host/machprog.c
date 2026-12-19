@@ -22,6 +22,8 @@
 #include "selftest.h"
 #include "mmod.h"
 #include "jtagcmd.h"
+#include "msp430cmd.h"
+#include "sechsi2c.h"
 
 static const char *usage_text =
 "usage: machprog [-p PROGRAMMER] [-v] GROUP COMMAND [ARGS] [OPTIONS]\n"
@@ -79,6 +81,30 @@ static const char *usage_text =
 "  sechs rm NAME                 delete a file\n"
 "  sechs backup DIR              every file, INFO and the registers into DIR\n"
 "  sechs restore DIR             the programs (*.BAS) in DIR back onto the module\n"
+"\n"
+"MSP430 through its ROM BSL on the Sechs bus (docs/msp430.md; LS30, MSP430FR2433;\n"
+"-a ADDR: default 0x48). A WRONG PASSWORD ERASES THE CHIP.\n"
+"  msp430 probe [--blank|--password IMAGE]\n"
+"                                does a BSL answer? (with a password: its version)\n"
+"  msp430 flash IMAGE [--password OLD|--blank] [--run] [--no-verify]\n"
+"                                write an Intel HEX or TI-TXT image and verify it;\n"
+"                                without a password: erase the chip first (asks)\n"
+"  msp430 verify IMAGE (--password IMAGE|--blank)\n"
+"  msp430 read ADDR LEN (--password IMAGE|--blank) [-o FILE]\n"
+"  msp430 diag (--blank|--password IMAGE)\n"
+"                                send the password with each way of reading the\n"
+"                                BSL's answer; shows the bytes and which works\n"
+"  msp430 erase                  all code and information FRAM (asks)\n"
+"  msp430 test (--password IMAGE|--blank)\n"
+"                                write, read back and restore 64 bytes of\n"
+"                                information FRAM: the first test of a module\n"
+"     --blank             the password of a blank chip (32 x 0xFF)\n"
+"     --password IMAGE    the vectors (0xFFE0-0xFFFF) of the image on the chip\n"
+"     --wait SEC          how long to wait for a BSL to answer (10): plug the\n"
+"                         module in meanwhile (an LS30 with BASIC starts its\n"
+"                         BSL when addressed at 0x48 in its first 300 ms)\n"
+"     --read-mode one|ack|bytes|combined, --settle MS\n"
+"                         how the BSL's answers are read (see msp430 diag)\n"
 "\n"
 "Module microcontrollers, CH32V003/CH32V005 (docs/programming.md):\n"
 "  ch32 id                       connect, stop the chip, show what it is, restart it\n"
@@ -506,6 +532,10 @@ int main(int argc, char **argv)
 	memset(&mo, 0, sizeof(mo));
 	struct jtag_opts jo;
 	memset(&jo, 0, sizeof(jo));
+	struct msp430_opts po;
+	memset(&po, 0, sizeof(po));
+	po.settle_ms = -1;
+	po.wait_s = -1;
 	mo.dev = -1;
 
 	for (int i = 1; i < argc; i++) {
@@ -545,6 +575,11 @@ int main(int argc, char **argv)
 		else if (!strcmp(a, "--no-engine")) mo.no_engine = 1;
 		else if (!strcmp(a, "--as") && more) xo.as = argv[++i];
 		else if (!strcmp(a, "--run")) xo.run = 1;
+		else if (!strcmp(a, "--blank")) po.blank = 1;
+		else if (!strcmp(a, "--password") && more) po.password = argv[++i];
+		else if (!strcmp(a, "--read-mode") && more) po.read_mode = argv[++i];
+		else if (!strcmp(a, "--settle") && more) po.settle_ms = atoi(argv[++i]);
+		else if (!strcmp(a, "--wait") && more) po.wait_s = atoi(argv[++i]);
 		else if (!strcmp(a, "-y")) mo.yes = 1;
 		else if (!strcmp(a, "-q")) mo.quiet = 1;
 		else if (!strcmp(a, "--json")) mo.json = 1;
@@ -660,6 +695,19 @@ int main(int argc, char **argv)
 		xo.json = mo.json;
 		xo.dry_run = mo.dry_run;
 		r = do_sechs(nargs - 1, args + 1, &xo);
+	} else if (!strcmp(g, "msp430")) {
+		need(MP_CAP_I2C, "msp430");
+		struct mp_i2c i2c;
+		unsigned khz = ilen > MP_INFO_I2C_KHZ && info[MP_INFO_I2C_KHZ] ? info[MP_INFO_I2C_KHZ] : 10;
+		sechsi2c_init(&i2c, &cl, khz);
+		po.addr = addr;
+		po.run = xo.run;
+		po.no_verify = mo.no_verify;
+		po.force = force;
+		po.yes = mo.yes;
+		po.quiet = mo.quiet;
+		po.outfile = outfile;
+		r = do_msp430(&i2c, nargs - 1, args + 1, &po);
 	} else if (!strcmp(g, "selftest")) {
 		r = do_selftest(mo.yes);
 	} else if (!strcmp(g, "mmod")) {
