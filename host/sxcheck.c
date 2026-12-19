@@ -7,6 +7,7 @@
 #include <string.h>
 #include "mpproto.h"
 #include "sxcheck.h"
+#include "sfiles.h"
 
 int sx_xfer(struct mp_client *cl, uint8_t addr, const uint8_t *w, int wlen,
             uint8_t *r, int rlen)
@@ -304,13 +305,13 @@ int sx_check_run(struct mp_client *cl, struct sx_check *c)
 	/* does the interpreter compute? (only if no program runs: typing at
 	 * a running program would interrupt it) */
 	if (c->console && (c->info.caps & SX_CAP_I2C_CON) && !(c->info.status & SX_ST_RUNNING)) {
-		say(c, "%s", "asking the console: PRINT 1234+4321");
-		k = sx_console(cl, (uint8_t)a, "PRINT 1234+4321", c->console_out,
+		say(c, "%s", "asking the console: " SF_PROBE);
+		k = sx_console(cl, (uint8_t)a, SF_PROBE, c->console_out,
 		               sizeof(c->console_out), 300, 3000);
 		if (k == SX_E_USB) return SX_USB;
 		if (k < 0) return SX_BUS;
 		c->console_ran = 1;
-		if (!strstr(c->console_out, "5555")) return SX_CONSOLE_BAD;
+		if (!sf_command_line_answer(c->console_out)) return SX_CONSOLE_BAD;
 	}
 	return SX_GOOD;
 }
@@ -324,7 +325,7 @@ const char *sx_check_message(int r)
 	case SX_WRONG_MODULE: return "Machdyne BASIC for another module";
 	case SX_OTHER_IMAGE:  return "its identity is not the one in the image";
 	case SX_FAULTY:       return "BASIC runs, but reports a fault or is degraded";
-	case SX_CONSOLE_BAD:  return "the console did not answer PRINT 1234+4321 with 5555";
+	case SX_CONSOLE_BAD:  return "the console did not answer " SF_PROBE " from the command line";
 	case SX_BUS:          return "the Sechs bus fails (a line stays low, or the clock is held)";
 	case SX_USB:          return "the programmer stopped answering";
 	case SX_NO_POWER:     return "target power is off (machprog power on)";

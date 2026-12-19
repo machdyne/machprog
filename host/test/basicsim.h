@@ -35,6 +35,8 @@ static struct {
 	int col;                    /* output column: errors start a new line */
 	int corrupt_save;           /* SAVE stores a wrong copy (a failing module) */
 	int typed;                  /* characters received at the console */
+	int immediate;              /* a later BASIC: PRINT without a line number
+	                               runs (BASIC 1: SYNTAX ERROR) */
 	int stale_status;           /* as on LS1x: STATUS kept up to date while a
 	                               program runs only on a CONTROL command */
 	int chatty;                 /* a running program prints without end */
@@ -267,7 +269,7 @@ static void bs_command(char *line)
 		} else {
 			bs.running = 1;
 		}
-	} else if (!strcmp(word, "PRINT") && sscanf(s, "%ld+%ld", &a, &b) == 2) {
+	} else if (bs.immediate && !strcmp(word, "PRINT") && sscanf(s, "%ld+%ld", &a, &b) == 2) {
 		char out[32];
 		snprintf(out, sizeof(out), " %ld", a + b);
 		bs_puts(out);
@@ -328,7 +330,7 @@ static void bs_fresh(void)
 	for (int i = 0; i < bs.nfile; i++) free(bs.file[i].data);
 	bs.nfile = 0;
 	bs.stored_addr = 0;
-	bs.corrupt_save = bs.stale_status = bs.chatty = bs.input_wait = 0;
+	bs.corrupt_save = bs.stale_status = bs.chatty = bs.input_wait = bs.immediate = 0;
 	bs.save_delay_ms = bs.save_fail_late = 0;
 	bs_start();
 }

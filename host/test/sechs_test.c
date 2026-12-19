@@ -32,6 +32,7 @@ static uint64_t now_us;
 static struct {
 	/* how it is */
 	int present, basic, fault, running, console_wrong, stretch_max_us;
+	int immediate;          /* a later BASIC with immediate mode (BASIC 1 has none) */
 	unsigned boot_ms;           /* answers this long after power-on */
 	uint8_t addr;
 	const char *mod;
@@ -74,7 +75,7 @@ static void console_line(void)
 	int a, b;
 	char out[160];
 	m.cin[m.cin_n] = 0;
-	if (sscanf(m.cin, "PRINT %d+%d", &a, &b) == 2)
+	if (m.immediate && sscanf(m.cin, "PRINT %d+%d", &a, &b) == 2)
 		snprintf(out, sizeof(out), "%s\r\n %d\r\nOK\r\n", m.cin, m.console_wrong ? a - b : a + b);
 	else
 		snprintf(out, sizeof(out), "%s\r\nSYNTAX ERROR\r\n", m.cin);
@@ -373,7 +374,14 @@ int main(void)
 	r = check(1, NULL, NULL, 0, &c);
 	CHECK(r == SX_GOOD && c.found && c.info.addr == 0x0C && c.console_ran,
 	      "good module: %s", sx_check_message(r));
-	CHECK(strstr(c.console_out, "5555") != NULL, "console output: %s", c.console_out);
+	CHECK(strstr(c.console_out, "\nSYNTAX ERROR\n") != NULL,
+	      "BASIC 1 (no immediate mode): %s", c.console_out);
+	module_new();
+	m.boot_ms = 40;
+	m.immediate = 1;
+	r = check(1, NULL, NULL, 0, &c);
+	CHECK(r == SX_GOOD && strstr(c.console_out, "5555") != NULL,
+	      "a BASIC with immediate mode: %s: %s", sx_check_message(r), c.console_out);
 	CHECK(!(c.info.status & 0x01), "read after the boot window");
 
 	/* 5. with the module and the image it should run */
@@ -398,7 +406,7 @@ int main(void)
 	CHECK(r == SX_GOOD && !c.console_ran, "running: %s, console %d", sx_check_message(r),
 	      c.console_ran);
 	CHECK(m.cin_n == 0 && m.cout_n == 0, "nothing typed at a running program");
-	module_new(); m.console_wrong = 1;
+	module_new(); m.console_wrong = 1; m.immediate = 1;
 	CHECK((r = check(1, NULL, NULL, 0, &c)) == SX_CONSOLE_BAD, "console: %s", sx_check_message(r));
 
 	/* 7. elsewhere on the bus; absent; late (an LS11 in programming

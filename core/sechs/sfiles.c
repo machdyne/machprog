@@ -446,17 +446,6 @@ int sf_check_source(const char *src, int len, struct sf_put_result *r)
 	return 0;
 }
 
-static int has(const char *s, const char *w)
-{
-	int n = slen(w);
-	for (; *s; s++) {
-		int k = 0;
-		while (k < n && s[k] == w[k]) k++;
-		if (k == n) return 1;
-	}
-	return 0;
-}
-
 int sf_ready(struct sf_bus *s, uint8_t addr, int halt, int *halted, const struct sf_timing *t)
 {
 	char out[160];
@@ -489,16 +478,17 @@ int sf_ready(struct sf_bus *s, uint8_t addr, int halt, int *halted, const struct
 	 * it while a program runs only on a CONTROL command), and a program
 	 * waiting at INPUT is not running but takes the next line as its
 	 * input: only an answer from the command line itself says the console
-	 * takes commands. (At INPUT, this line is the input: the program goes
-	 * on with 0, and the command fails here.) */
+	 * takes commands (sf_command_line_answer: 5555, or BASIC 1's SYNTAX
+	 * ERROR). (At INPUT, this line is the input: the program goes on with
+	 * 0, and the command fails here.) */
 	/* (no line of spaces after it: at INPUT, that would be input too) */
-	const char *probe = "PRINT 1234+4321";
+	const char *probe = SF_PROBE;
 	int e = sf_command_ex(s, addr, probe, out, sizeof(out), t->cmd_quiet_ms, SF_CMD_NO_SYNC, t);
 	if (e == SF_E_ECHO || e == SF_E_FULL)       /* the last of a program's output: again */
 		e = sf_command_ex(s, addr, probe, out, sizeof(out), t->cmd_quiet_ms, SF_CMD_NO_SYNC, t);
-	if (e == SF_E_TIMEOUT || e == SF_E_ECHO || e == SF_E_FULL || e == 0) return SF_E_RUNNING;
+	if (e == SF_E_TIMEOUT || e == SF_E_ECHO || e == SF_E_FULL) return SF_E_RUNNING;
 	if (e < 0) return e;
-	return has(out, "5555") ? 0 : SF_E_RUNNING;
+	return sf_command_line_answer(out) ? 0 : SF_E_RUNNING;
 }
 
 /* NEW, the program's lines, LIST (into list); 0 or SF_E_* */

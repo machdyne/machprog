@@ -124,8 +124,11 @@ int sechs_check(uint8_t addr, int restart, int console, const char *module,
 			printf("image:       %s\n", r == SX_OTHER_IMAGE ? "its INFO is NOT in the image"
 			                                                : "its INFO is the image's");
 		if (c.console_ran) {
-			printf("console:     PRINT 1234+4321 -> %s\n",
-			       strstr(c.console_out, "5555") ? "5555" : "(wrong answer)");
+			printf("console:     " SF_PROBE " -> %s\n",
+			       strstr(c.console_out, "5555") ? "5555" :
+			       sf_command_line_answer(c.console_out) ?
+			       "SYNTAX ERROR (the command line: BASIC 1 has no immediate mode)" :
+			       "(not the command line's answer)");
 			if (verbose || r == SX_CONSOLE_BAD) printf("%s\n", c.console_out);
 		} else if (r == SX_GOOD || r == SX_CONSOLE_BAD) {
 			printf("console:     not tested (%s)\n",

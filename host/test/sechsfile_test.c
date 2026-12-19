@@ -259,8 +259,18 @@ static void core_cases(void)
 	      "dir: %d %s", e, names);
 
 	/* a command's own output, without the echo; OK bit */
+	CHECK(sf_command(&sb, A, "PRINT 1234+4321", buf, sizeof(buf), 50, &fast) == 0 &&
+	      !strcmp(buf, "SYNTAX ERROR\n") && sf_command_line_answer(buf),
+	      "BASIC 1: no immediate mode, the command line's answer: [%s]", buf);
+	lock(); bs.immediate = 1; unlock();
 	CHECK(sf_command(&sb, A, "PRINT 1234+4321", buf, sizeof(buf), 50, &fast) == 1 &&
-	      !strcmp(buf, " 5555\n"), "command: [%s]", buf);
+	      !strcmp(buf, " 5555\n") && sf_command_line_answer(buf),
+	      "a BASIC with immediate mode: [%s]", buf);
+	lock(); bs.immediate = 0; unlock();
+	CHECK(!sf_command_line_answer("SYNTAX ERROR IN 30\n") &&
+	      !sf_command_line_answer("GOT INPUT\n") &&
+	      sf_command_line_answer("PRINT 1234+4321\r\nSYNTAX ERROR\r\n"),
+	      "a program's error, or INPUT, is not the command line");
 	CHECK(sf_command(&sb, A, "FROB", buf, sizeof(buf), 50, &fast) == 0 &&
 	      !strcmp(buf, "SYNTAX ERROR\n"), "failing command: [%s]", buf);
 
@@ -377,7 +387,9 @@ static void cli_cases(void)
 	CHECK(run("addr 0x0C", &o) == 0, "addr back");
 	lock(); CHECK(sechs.addr == 0x0C, "back at 0x0C"); unlock();
 
-	/* send: lines typed, output shown, the last command decides */
+	/* send: lines typed, output shown, the last command decides (lines
+	 * with output need immediate mode: a later BASIC) */
+	lock(); bs.immediate = 1; unlock();
 	snprintf(path, sizeof(path), "%s/cmds.txt", dir);
 	write_file(path, "PRINT 1+2\nPRINT 40+2\n");
 	snprintf(cmd, sizeof(cmd), "send %s", path);
@@ -385,6 +397,7 @@ static void cli_cases(void)
 	      "send:\n%s", out);
 	write_file(path, "PRINT 1+2\nFROB\n");
 	CHECK(run(cmd, &o) == 1, "send, the last failing");
+	lock(); bs.immediate = 0; unlock();
 
 	/* backup, and restore onto a new module */
 	snprintf(path, sizeof(path), "%s/data.dat", dir);

@@ -254,7 +254,8 @@ module with another firmware (or a factory-new chip).
    `wolfctl sechs info`: Sechs 0.5, status idle (or running a program),
    ok 0f, INFO lines.
 2. **The check.** `wolfctl -v sechs check`: answered within about 1 s of
-   power-on, console `PRINT 1234+4321 -> 5555`, "installed and runs".
+   power-on, console `PRINT 1234+4321 -> SYNTAX ERROR` (BASIC 1 has no
+   immediate mode: the command line's answer), "installed and runs".
 3. **With the image.** `wolfctl sechs check basic-ls10a.bin`: "its INFO
    is the image's". The LS11A image on the LS10A: "for another module".
 4. **Flash and check.** `wolfctl flash basic-ls10a.bin --check`.

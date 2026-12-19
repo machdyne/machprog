@@ -104,6 +104,30 @@ int sf_command_ex(struct sf_bus *s, uint8_t addr, const char *line, char *out, i
  * SF_E_RUNNING (a program runs, or waits at INPUT), SF_E_NOCONSOLE, ... */
 int sf_ready(struct sf_bus *s, uint8_t addr, int halt, int *halted, const struct sf_timing *t);
 
+/* The probe line (`PRINT 1234+4321`) and whether out, what the module
+ * answered (with or without the echo), came from BASIC's command line:
+ * 5555 (a BASIC with immediate mode), or a line that is just
+ * `SYNTAX ERROR` (Machdyne BASIC 1, which has none: only its command line
+ * answers so; a program's error names its line, and INPUT takes the line
+ * silently). */
+#define SF_PROBE "PRINT 1234+4321"
+static inline int sf_command_line_answer(const char *out)
+{
+	static const char se[] = "SYNTAX ERROR", ans[] = "5555";
+	for (const char *l = out; *l; ) {
+		int k = 0;
+		while (se[k] && l[k] == se[k]) k++;
+		if (!se[k] && (l[k] == '\n' || l[k] == '\r' || !l[k])) return 1;
+		for (; *l && *l != '\n'; l++) {
+			int j = 0;
+			while (ans[j] && l[j] == ans[j]) j++;
+			if (!ans[j]) return 1;
+		}
+		if (*l) l++;
+	}
+	return 0;
+}
+
 /* console output, at most max bytes, through the bus's out (bounded,
  * unlike sm_drain); the bytes read, or SF_E_BUS */
 int sf_drain(struct sf_bus *s, uint8_t addr, int max);

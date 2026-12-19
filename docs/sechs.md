@@ -96,8 +96,11 @@ program waits at `INPUT` (the next line typed is its input). STATUS does
 not always tell (Machdyne BASIC updates it while a program runs only
 when it gets a CONTROL command), so before `ls`, `get`, `rm`, `backup` and
 `send`, machprog waits for the boot window to end and then asks
-`PRINT 1234+4321`: only the answer 5555 from the command line lets it go
-on. Otherwise it stops with "the console does not take commands" (and
+`PRINT 1234+4321`: only an answer from the command line lets it go on.
+Machdyne BASIC 1 has no immediate mode, so its command line answers
+`SYNTAX ERROR` (a later BASIC with immediate mode would answer 5555; both
+count). A program's own error names its line (`SYNTAX ERROR IN 30`), and
+INPUT takes the line silently, so neither is taken for the command line. Otherwise it stops with "the console does not take commands" (and
 `machprog sechs halt` stops a running program). A program waiting at
 `INPUT` gets that line as its input (it goes on with 0) - the one thing
 machprog cannot avoid, as nothing on the bus shows that a program waits.
@@ -213,10 +216,11 @@ with `--no-restart`) and says so.
      does (INFO carries no version, so two BASIC builds for the same
      module are not told apart);
    - no fault (STATUS bit 5, FAULT), not degraded, alive (OK bits 0-2);
-   - **the console computes**: if the module has an I2C console and no
-     program is running, it types `PRINT 1234+4321` and expects `5555`
-     in the answer. This runs BASIC's interpreter, not just its Sechs
-     code. If a program is running (a `BOOT.BAS` on the module's storage
+   - **the console answers**: if the module has an I2C console and no
+     program is running, it types `PRINT 1234+4321` and expects the
+     command line's answer: `SYNTAX ERROR` from Machdyne BASIC 1 (no
+     immediate mode), or `5555` from a BASIC with immediate mode. This
+     runs BASIC's interpreter, not just its Sechs code. If a program is running (a `BOOT.BAS` on the module's storage
      starts after the boot window), the console test is skipped rather
      than interrupt it (`--no-console` skips it always).
 
@@ -334,7 +338,7 @@ are not changed (decided 2026-10-13); machprog works around them:
 
 | Issue | Effect | Workaround |
 |---|---|---|
-| STATUS is updated while a program runs only when a CONTROL command arrives | STATUS may say "not running" while `BOOT.BAS` runs | every console command first asks `PRINT 1234+4321` and goes on only on 5555; `put`, `verify`, `restore` send HALT first and wait for the halted bit |
+| STATUS is updated while a program runs only when a CONTROL command arrives | STATUS may say "not running" while `BOOT.BAS` runs | every console command first asks `PRINT 1234+4321` and goes on only on the command line's answer (BASIC 1: `SYNTAX ERROR`); `put`, `verify`, `restore` send HALT first and wait for the halted bit |
 | HALT and a break do not end an `INPUT` wait, and nothing shows it | the next line typed is the program's input | the probe line is that input (the program goes on once with 0); then machprog stops with "the console does not take commands" and saves nothing. Stop such a program by power-cycling the module, or answer it at `sechs console` |
 
 Should BASIC change later (STATUS kept up to date while running; HALT
